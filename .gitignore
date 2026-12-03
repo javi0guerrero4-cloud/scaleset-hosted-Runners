@@ -4,3 +4,9 @@
 # Test and coverage output
 *.test
 *.out
+
+# Generated crypto price data
+/examples/cryptoprices/data/
+
+# Crypto price example binary
+/examples/cryptoprices/cryptoprices
