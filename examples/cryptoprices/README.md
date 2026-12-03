@@ -38,7 +38,8 @@ and the error is reported in the response.
 ## Saved data
 
 A background job calls the pricing API on its own schedule (hourly by default,
-`JOB_INTERVAL_SECONDS`) and atomically rewrites `DATA_FILE` with the raw numbers
+`JOB_INTERVAL_SECONDS`; checked once a minute so a missed schedule is caught up
+after the host wakes) and atomically rewrites `DATA_FILE` with the raw numbers
 for each coin, so other code can read prices without calling the API:
 
 ```json
