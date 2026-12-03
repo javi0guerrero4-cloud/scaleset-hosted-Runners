@@ -23,26 +23,34 @@ var webFS embed.FS
 const defaultCoins = "bitcoin,ethereum,solana,binancecoin,ripple,cardano,dogecoin,avalanche-2,chainlink,polkadot,litecoin,tron"
 
 type config struct {
-	port       string
-	coinIDs    []string
-	refresh    time.Duration
-	apiBaseURL string
-	apiKey     string
-	dataFile   string
+	port        string
+	coinIDs     []string
+	refresh     time.Duration
+	apiBaseURL  string
+	apiKey      string
+	dataFile    string
+	jobInterval time.Duration
 }
 
 func loadConfig() config {
 	cfg := config{
-		port:       envOr("PORT", "3000"),
-		refresh:    60 * time.Second,
-		apiBaseURL: envOr("COINGECKO_API_URL", "https://api.coingecko.com"),
-		apiKey:     os.Getenv("COINGECKO_API_KEY"),
-		dataFile:   envOr("DATA_FILE", "data/prices.json"),
+		port:        envOr("PORT", "3000"),
+		refresh:     60 * time.Second,
+		apiBaseURL:  envOr("COINGECKO_API_URL", "https://api.coingecko.com"),
+		apiKey:      os.Getenv("COINGECKO_API_KEY"),
+		dataFile:    envOr("DATA_FILE", "data/prices.json"),
+		jobInterval: time.Hour,
 	}
 
 	if v := os.Getenv("REFRESH_SECONDS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 10 {
 			cfg.refresh = time.Duration(n) * time.Second
+		}
+	}
+
+	if v := os.Getenv("JOB_INTERVAL_SECONDS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 1 {
+			cfg.jobInterval = time.Duration(n) * time.Second
 		}
 	}
 
@@ -66,7 +74,8 @@ func main() {
 	cfg := loadConfig()
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
-	st := newStore(cfg, newPriceSource(cfg.apiBaseURL, cfg.apiKey), logger)
+	src := newPriceSource(cfg.apiBaseURL, cfg.apiKey)
+	st := newStore(cfg, src, logger)
 
 	// Fetch once before serving so the first request has prices.
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -76,6 +85,7 @@ func main() {
 	cancel()
 
 	go st.Run(context.Background())
+	go newPersistenceJob(cfg, src, logger).Run(context.Background())
 
 	web, err := fs.Sub(webFS, "web")
 	if err != nil {
@@ -103,6 +113,7 @@ func main() {
 		"addr", addr,
 		"coins", len(cfg.coinIDs),
 		"refresh", cfg.refresh.String(),
+		"job_interval", cfg.jobInterval.String(),
 	)
 
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

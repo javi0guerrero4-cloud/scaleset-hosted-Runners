@@ -23,10 +23,11 @@ crypto price dashboard lives in `examples/cryptoprices`.
   demo key; the app works without it.
 - Coins are configured with the `COINS` env var (comma-separated CoinGecko ids);
   the server ranks them by market cap.
-- Every successful refresh atomically rewrites `DATA_FILE` (default
-  `data/prices.json`, git-ignored) with raw numeric prices, and serves it at
-  `GET /data/prices.json`. A write failure is logged and does not stop the
-  dashboard.
+- A background job (`job.go`) calls the pricing API every `JOB_INTERVAL_SECONDS`
+  (default 3600), writes raw numeric prices to `DATA_FILE` (default
+  `data/prices.json`, git-ignored), and that file is served at
+  `GET /data/prices.json`. It runs independently of the dashboard's live cache,
+  and a failed fetch or write is logged without stopping the dashboard.
 - Verify: `curl -s localhost:3000/healthz` returns `ok` and
   `curl -s localhost:3000/api/prices` returns `coins` with `price`/`change`
   strings.

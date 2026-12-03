@@ -27,7 +27,8 @@ Open http://localhost:3000.
 | `REFRESH_SECONDS` | `60` | Upstream cache TTL (minimum 10) |
 | `COINGECKO_API_URL` | `https://api.coingecko.com` | API base URL |
 | `COINGECKO_API_KEY` | unset | Optional demo API key (sent as `x-cg-demo-api-key`) |
-| `DATA_FILE` | `data/prices.json` | Where each snapshot is saved |
+| `DATA_FILE` | `data/prices.json` | Where the saved snapshot is written |
+| `JOB_INTERVAL_SECONDS` | `3600` | How often the background job saves prices |
 
 The public API is rate limited (roughly 5–30 requests/minute). The server keeps
 one cached snapshot and refreshes it at most once per `REFRESH_SECONDS`, so the
@@ -36,7 +37,8 @@ and the error is reported in the response.
 
 ## Saved data
 
-Every successful refresh atomically rewrites `DATA_FILE` with the raw numbers
+A background job calls the pricing API on its own schedule (hourly by default,
+`JOB_INTERVAL_SECONDS`) and atomically rewrites `DATA_FILE` with the raw numbers
 for each coin, so other code can read prices without calling the API:
 
 ```json

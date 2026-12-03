@@ -16,11 +16,10 @@ type snapshot struct {
 // store keeps the most recent price snapshot and refreshes it from the
 // upstream API on a fixed interval.
 type store struct {
-	src      *priceSource
-	ids      []string
-	ttl      time.Duration
-	dataPath string
-	log      *slog.Logger
+	src *priceSource
+	ids []string
+	ttl time.Duration
+	log *slog.Logger
 
 	mu          sync.RWMutex
 	refreshMu   sync.Mutex
@@ -34,11 +33,10 @@ const minRetryGap = 15 * time.Second
 
 func newStore(cfg config, src *priceSource, log *slog.Logger) *store {
 	return &store{
-		src:      src,
-		ids:      cfg.coinIDs,
-		ttl:      cfg.refresh,
-		dataPath: cfg.dataFile,
-		log:      log,
+		src: src,
+		ids: cfg.coinIDs,
+		ttl: cfg.refresh,
+		log: log,
 	}
 }
 
@@ -61,19 +59,13 @@ func (s *store) Refresh(ctx context.Context) error {
 		return err
 	}
 
-	now := time.Now()
 	s.mu.Lock()
 	s.snap = snapshot{
 		Coins:     buildViews(coins),
-		UpdatedAt: now,
+		UpdatedAt: time.Now(),
 	}
 	s.mu.Unlock()
 
-	// The data file is a convenience for other code; a write failure must not
-	// take the dashboard down.
-	if err := writePriceFile(s.dataPath, coins, now); err != nil {
-		s.log.Warn("could not write price data file", "path", s.dataPath, "error", err)
-	}
 	return nil
 }
 
